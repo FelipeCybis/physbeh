@@ -453,22 +453,23 @@ class Tracking:
         hd_x, hd_y = self._get_vector_from_two_labels(label0=label0, label1=label1)
         index0 = self.get_index(label=label0)
         index1 = self.get_index(label=label1)
-        index = index0 + index1
+        index = index0 & index1  # the vector needs both labels to be reliable
 
         resp_in_rad = np.squeeze(
             np.arctan2(hd_y * (-1), hd_x)
         )  # multiplication by -1 needed because of video x and y directions
 
         if smooth:
-            resp_in_rad = np.unwrap(resp_in_rad)
             M = min(101, self.nframes)
             smooth_window = signal.windows.gaussian(M=M, std=10)
-            smooth_window /= sum(smooth_window)
 
-            resp_in_rad[~index] = 0
-            resp_in_rad = np.convolve(smooth_window, resp_in_rad, "same")
-
-            resp_in_rad = np.arctan2(np.sin(resp_in_rad), np.cos(resp_in_rad))
+            # Smooth the unit vector, not the angle. An angle of 0 is a real direction
+            # (east), so zeroing bad frames or zero-padding the edges of an unwrapped
+            # angle drags it around the circle. A zero vector has no direction and
+            # arctan2 ignores the vector length, so bad frames and edges drop out.
+            sin = np.convolve(smooth_window, np.sin(resp_in_rad) * index, "same")
+            cos = np.convolve(smooth_window, np.cos(resp_in_rad) * index, "same")
+            resp_in_rad = np.arctan2(sin, cos)
 
         resp_in_rad[resp_in_rad < 0] += 2 * np.pi
         resp = resp_in_rad

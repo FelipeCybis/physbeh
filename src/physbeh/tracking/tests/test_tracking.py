@@ -1,5 +1,6 @@
 import numpy as np
 import numpy.typing as npt
+import pandas as pd
 import pytest
 
 from physbeh.tracking import Tracking
@@ -47,6 +48,25 @@ def test_angular_velocity(tracking: Tracking):
     assert ang_velocity.shape == (len(tracking.Dataframe),)
     assert time.shape == ang_velocity.shape
     np.testing.assert_equal(index, tracking.get_index("probe"))
+
+
+def test_direction_array_smooth(tracking: Tracking):
+    bad = ~tracking.get_index("probe")
+    # Neck at the origin and probe to the south-west (y points down in the video),
+    # except on the low likelihood frames, where the probe jumps to the east.
+    columns = {
+        "neck_x": np.zeros(bad.size),
+        "neck_y": np.zeros(bad.size),
+        "probe_x": np.where(bad, 1.0, -1.0),
+        "probe_y": np.where(bad, 0.0, 1.0),
+    }
+    for name, values in columns.items():
+        tracking.Dataframe[name] = pd.Series(values, dtype="pint[px]")
+
+    direction, _, index = tracking.get_direction_array(smooth=True)
+    np.testing.assert_equal(index, ~bad)
+    # Neither the bad frames nor the edges of the array drag the smoothed direction.
+    np.testing.assert_allclose(direction[index], 225)
 
 
 def test_mock_methods(tracking: Tracking):
