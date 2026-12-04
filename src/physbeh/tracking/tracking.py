@@ -547,24 +547,12 @@ class Tracking:
             Index where ``p-value > pcutout`` is ``True``, index is ``False`` otherwise.
         """
 
-        hd_x, hd_y = self._get_vector_from_two_labels(label0=label0, label1=label1)
-        index = self.get_index(label=label1)
+        resp_in_rad, _, index = self.get_direction_array(
+            label0=label0, label1=label1, mode="rad", smooth=smooth
+        )
 
-        resp_in_rad = np.squeeze(
-            np.arctan2(hd_y * (-1), hd_x)
-        )  # multiplication by -1 needed because of video x and y directions
-
-        resp_in_rad = np.unwrap(
-            resp_in_rad
-        )  # unwrapping so smoothing and derivative can be done
-
-        if smooth:
-            smooth_window = signal.windows.gaussian(M=101, std=10)
-            smooth_window /= sum(smooth_window)
-            resp_in_rad[~index] = 0
-            resp_in_rad = np.convolve(smooth_window, resp_in_rad, "same")
-
-        angular_velocity = np.abs(np.gradient(resp_in_rad) * self.fps)
+        # unwrapping so the derivative can be done
+        angular_velocity = np.abs(np.gradient(np.unwrap(resp_in_rad)) * self.fps)
 
         if only_running_bouts:
             angular_velocity_bouts = self._split_in_running_bouts(angular_velocity)

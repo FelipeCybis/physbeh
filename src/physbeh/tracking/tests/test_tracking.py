@@ -47,7 +47,9 @@ def test_angular_velocity(tracking: Tracking):
     )
     assert ang_velocity.shape == (len(tracking.Dataframe),)
     assert time.shape == ang_velocity.shape
-    np.testing.assert_equal(index, tracking.get_index("probe"))
+    np.testing.assert_equal(
+        index, tracking.get_index("neck") & tracking.get_index("probe")
+    )
 
 
 def test_direction_array_smooth(tracking: Tracking):
@@ -67,6 +69,9 @@ def test_direction_array_smooth(tracking: Tracking):
     np.testing.assert_equal(index, ~bad)
     # Neither the bad frames nor the edges of the array drag the smoothed direction.
     np.testing.assert_allclose(direction[index], 225)
+    # A head that does not turn has no angular velocity.
+    ang_velocity = tracking.get_angular_velocity(smooth=True)[0]
+    np.testing.assert_allclose(ang_velocity[index], 0, atol=1e-9)
 
 
 def test_mock_methods(tracking: Tracking):
