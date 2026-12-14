@@ -114,7 +114,7 @@ class Animate_plot2D(TrackingAnimation):
         self.collection = self.ax.collections[0]
         self.collection._paths.clear()
         self.collection._paths.append(mPath(self.lines[self.current_frame]))
-        self._drawn_artists.append(self.collection)
+        self._add_drawn_artist(self.collection)
 
     def _setup_video_axes(self, arena, video_path, x_crop, y_crop):
         self.cap = cv2.VideoCapture(str(video_path))
@@ -143,7 +143,7 @@ class Animate_plot2D(TrackingAnimation):
             extent=self.extent,
             zorder=-999,
         )
-        self._drawn_artists.append(self.vid)
+        self._add_drawn_artist(self.vid)
 
     def _draw_custom_frame(self):
         ind = np.logical_and(

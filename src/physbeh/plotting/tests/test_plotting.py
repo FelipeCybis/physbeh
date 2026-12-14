@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+import numpy as np
 import pytest
 from matplotlib.axes import Axes as mpl_Axes
 
@@ -73,6 +74,25 @@ def test_default_plottings(tracking, plot_func):
 
         assert fig == beh_fig.figure
         assert beh_ax == ax
+
+
+def test_animation_erases_previous_frames():
+    fig, ax, anim = plot_speed(TRACKING_WITH_VIDEO, animate=True)
+    canvas = fig.figure.canvas
+    canvas.draw()  # the first draw starts the animation
+
+    for frame in range(0, anim.n_frames, anim.n_frames // 12):
+        anim._draw_next_frame(frame, anim._blit)
+    blitted = np.array(canvas.buffer_rgba())
+
+    # A full draw shows the last frame only. The blitted canvas must be the same: if
+    # the play bars of the previous frames are still there, it is not.
+    canvas.draw()
+    np.testing.assert_array_equal(blitted, np.asarray(canvas.buffer_rgba()))
+
+    # Each animation has its own artists.
+    _, _, other_anim = plot_speed(TRACKING_WITH_VIDEO, animate=True)
+    assert not set(anim._drawn_artists) & set(other_anim._drawn_artists)
 
 
 @pytest.mark.parametrize(

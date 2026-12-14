@@ -10,6 +10,7 @@ import cv2
 import matplotlib.pyplot as plt
 import numpy.typing as npt
 from matplotlib.animation import Animation
+from matplotlib.artist import Artist
 from matplotlib.axes import Axes as mpl_Axes
 from matplotlib.backend_bases import MouseEvent
 from matplotlib.figure import Figure as mpl_Figure
@@ -149,7 +150,7 @@ class TrackingAnimation(Animation):
     show_timestamp : bool, optional
         If ``True``, the timestamp will be shown on the plot. Default is ``True``.
     other_artists : list, optional
-        Other artists to be plotted on the axes. Default is ``[]``.
+        Other artists to be plotted on the axes. Default is ``None``.
     blit : bool, optional
         If ``True``, the animation will be blitted (see matplotlib's blitting). Default
         is ``True``.
@@ -199,7 +200,7 @@ class TrackingAnimation(Animation):
         y_crop: tuple[int, int] = (0, -1),
         interactive: bool = True,
         show_timestamp: bool = True,
-        other_artists: list = [],
+        other_artists: list | None = None,
         blit: bool = True,
         start_on_show: bool = True,
     ):
@@ -223,11 +224,14 @@ class TrackingAnimation(Animation):
         self.fps = 1 / (time_array[1] - time_array[0])
         self.n_frames = len(time_array)
         self._framedata = range(0, self.n_frames, self.frame_step)
-        self._drawn_artists = []
+        self._drawn_artists: list[Artist] = []
+        self._background = None
 
         super().__init__(fig=self.fig.figure, event_source=event_source, blit=blit)
         self._fig = self.fig.figure
         # self._fig.canvas.mpl_disconnect(self._first_draw_id)
+        if self._blit:
+            self._fig.canvas.mpl_connect("draw_event", self._on_draw)
 
         self.video_axes = video_axes
         self.ax = axes
@@ -237,17 +241,19 @@ class TrackingAnimation(Animation):
                 arena=arena, video_path=video_path, x_crop=x_crop, y_crop=y_crop
             )
 
+        for artist in other_artists or []:
+            self._add_drawn_artist(artist)
+
         self.show_timestamp = show_timestamp
         if show_timestamp:
             # using the axes xlabel as timestamp
             self.time_stamp = axes.set_xlabel(self._get_timestamp())
+            # An axis always draws its label, so the old text stays in the background
+            # of the animation. This white box covers it.
             self.time_stamp.set_bbox(
                 dict(facecolor="white", alpha=1, edgecolor="white")
             )
-            other_artists.append(self.time_stamp)
-
-        if other_artists:
-            self._drawn_artists += other_artists
+            self._add_drawn_artist(self.time_stamp)
 
         # interval limit is the minimum time delay between frames (in ms)
         # set anim_interval to 1 does not mean it is really going to update frames
@@ -335,6 +341,32 @@ class TrackingAnimation(Animation):
 
     def _draw_custom_frame(self):
         raise NotImplementedError
+
+    def _add_drawn_artist(self, artist):
+        # Add an artist that is drawn again on each frame. With blitting, it is set as
+        # animated: a full draw of the figure then leaves it out, so that the draw
+        # gives a clean background.
+        artist.set_animated(self._blit)
+        self._drawn_artists.append(artist)
+
+    def _on_draw(self, event):
+        # A full draw of the figure just ended. When saving, it holds all the artists.
+        if self._fig.canvas.is_saving():
+            return
+        # Otherwise it holds all but the animated artists. Keep it as the background
+        # that erases them before each frame, then draw them on top.
+        # ponytail: the background is the whole figure, so two animations in one figure
+        # erase each other. Use the bbox of each subfigure if that case is needed.
+        self._background = self._fig.canvas.copy_from_bbox(self._fig.bbox)
+        for a in self._drawn_artists:
+            self._fig.draw_artist(a)
+
+    def _blit_clear(self, artists):
+        # Erase the artists of the previous frame. Matplotlib saves its backgrounds in
+        # its own `_blit_draw`, which is overridden below, so restore the one from
+        # `_on_draw`.
+        if self._background is not None:
+            self._fig.canvas.restore_region(self._background)
 
     # Slightly reworking matpltolib _blit_draw method so it is a little more flexible
     # For example, built-in blitting in matplotlib assumes blitting occurs only INSIDE
@@ -471,7 +503,7 @@ class Animate_plot(TrackingAnimation):
         super().__init__(*args, **kwargs)
         # init playbar that will move along the time axis
         self.play_bar = self.ax.axvline(self.current_time, color="gray")
-        self._drawn_artists.append(self.play_bar)
+        self._add_drawn_artist(self.play_bar)
 
     def onclick(self, event: MouseEvent):
         """Define click events.
@@ -517,7 +549,7 @@ class Animate_plot(TrackingAnimation):
             frame[self.y_slice, self.x_slice, ::-1],
             extent=self.extent,
         )
-        self._drawn_artists.append(self.vid)
+        self._add_drawn_artist(self.vid)
 
     def _draw_custom_frame(self):
         self.play_bar.set_xdata([self.current_time, self.current_time])
