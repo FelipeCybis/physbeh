@@ -1,0 +1,29 @@
+.. currentmodule:: physbeh
+
+0.7.0
+=====
+
+**Released December 2026**
+
+🐛 Bug fixes
+------------
+- ``Tracking.get_direction_array(smooth=True)`` now smooths the head direction as a
+  unit vector. Low likelihood frames and both ends of the recording no longer pull the
+  smoothed angle around the circle. The returned index now needs both labels to be
+  reliable.
+- ``Tracking.get_angular_velocity`` now takes the angle from
+  ``Tracking.get_direction_array``. This removes the large false velocities near low
+  likelihood frames and at both ends of the recording. The returned index now needs
+  both labels to be reliable.
+- ``Tracking.get_speed`` now smooths the velocity on each axis before it takes the
+  norm. A still animal no longer gets the speed of the tracking jitter.
+- Blitted animations now erase the previous frame. The play bar no longer leaves one
+  line on the plot for each frame.
+- A new animation no longer draws the time stamps of earlier animations.
+- ``load_tracking`` no longer fails for HDF5 files when the metadata have no corner
+  coordinates.
+
+🧹 Maintenance
+--------------
+- Add a workflow that publishes to PyPI and creates the GitHub release when a
+  ``v<version>`` tag is pushed.
