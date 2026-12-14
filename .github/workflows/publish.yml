@@ -1,0 +1,59 @@
+# This workflow publishes the package when a v<version> tag is pushed. It runs linting,
+# tests and docs, publishes to PyPI, and then creates the GitHub release that Zenodo
+# archives.
+
+name: Publish
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  call-linting:
+    uses: ./.github/workflows/linting.yml
+  call-tests:
+    uses: ./.github/workflows/testing.yml
+  call-docs:
+    uses: ./.github/workflows/build_docs.yml
+  publish:
+    needs: [call-linting, call-tests, call-docs]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/physbeh
+    permissions:
+      # Required for PyPI trusted publishing.
+      id-token: write
+      contents: read
+    steps:
+      - name: Checkout physbeh
+        uses: actions/checkout@v6
+      - name: Install uv
+        uses: astral-sh/setup-uv@v8.1.0
+      - name: Check that the tag matches the package version
+        run: |
+          version="v$(uv version --short)"
+          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match pyproject.toml version $version"
+            exit 1
+          fi
+      - name: Build package
+        run: uv build
+      - name: Publish to PyPI
+        run: uv publish
+  release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # Zenodo archives every published GitHub release and mints a new DOI version.
+      - name: Create GitHub release
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "${GITHUB_REF_NAME#v}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
