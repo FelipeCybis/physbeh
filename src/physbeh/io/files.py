@@ -99,7 +99,11 @@ def _hdf52track(
     dataframe = pd.DataFrame(motion_df)
     units = "pint[px]"
     per_px_ratio = 1.0
-    if metadata is not None:
+    if (
+        metadata is not None
+        and "data" in metadata
+        and "corner_coords" in metadata["data"]
+    ):
         corner_coords = metadata["data"]["corner_coords"]
         corner_coords = np.array(
             (
