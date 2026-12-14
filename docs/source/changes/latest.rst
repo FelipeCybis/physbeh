@@ -1,4 +1,4 @@
 .. currentmodule:: physbeh
 
-0.7.1.dev0
-==========
+0.7.1.dev
+=========
