@@ -2,6 +2,8 @@
 What's new
 ==========
 
+.. _latest:
+.. include:: latest.rst
 .. _0.7.0:
 .. include:: 0.7.0.rst
 .. _0.6.4:
