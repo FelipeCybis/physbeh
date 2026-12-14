@@ -1,6 +1,5 @@
 # This workflow publishes the package when a v<version> tag is pushed. It runs linting,
-# tests and docs, publishes to PyPI, and then creates the GitHub release that Zenodo
-# archives.
+# tests and docs, publishes to PyPI, and then creates the GitHub release.
 
 name: Publish
 
@@ -51,7 +50,6 @@ jobs:
     permissions:
       contents: write
     steps:
-      # Zenodo archives every published GitHub release and mints a new DOI version.
       - name: Create GitHub release
         run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "${GITHUB_REF_NAME#v}"
         env:
