@@ -74,6 +74,27 @@ def test_direction_array_smooth(tracking: Tracking):
     np.testing.assert_allclose(ang_velocity[index], 0, atol=1e-9)
 
 
+def test_speed_smooth(tracking: Tracking, rng: np.random.Generator):
+    frames = np.arange(tracking.nframes)
+
+    def set_body(x, y):
+        tracking.Dataframe["body_x"] = pd.Series(x, dtype="pint[px]")
+        tracking.Dataframe["body_y"] = pd.Series(y, dtype="pint[px]")
+
+    # A still animal, with tracking jitter on its position.
+    jitter = rng.normal(scale=0.4, size=(2, frames.size))
+    set_body(100 + jitter[0], 100 + jitter[1])
+    raw = tracking.get_speed("body", smooth=False)[0]
+    smooth = tracking.get_speed("body", smooth=True)[0]
+    # The smoothing removes the jitter. It cannot if it comes after the norm.
+    assert np.median(smooth) < 0.1 * np.median(raw)
+
+    # An animal that moves 3 px in x and 4 px in y on each frame keeps its speed.
+    set_body(3.0 * frames, 4.0 * frames)
+    speed = tracking.get_speed("body", smooth=True)[0]
+    np.testing.assert_allclose(speed[200:300], 5 * tracking.fps)
+
+
 def test_mock_methods(tracking: Tracking):
     tracking.get_direction_array()
     tracking.get_position_x("body")

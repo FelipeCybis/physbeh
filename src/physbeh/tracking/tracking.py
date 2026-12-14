@@ -876,9 +876,9 @@ class Tracking:
             If ``axis`` is only one dimension, the distance can be the euclidean
             (absolute) or real. Default is ``False``.
         smooth : bool, optional
-            If ``True`` a Gaussian window will convolve the speed array. The parameters
-            of the Gaussian window can be set via the self.speed_smooth_window variable.
-            Default is ``True``.
+            If ``True`` a Gaussian window will convolve the velocity on each axis,
+            before the speed is computed from it. The parameters of the Gaussian window
+            can be set via the self.speed_smooth_window variable. Default is ``True``.
         speed_cutout : int, optional
             If given it will set the speed values under this threshold to 0. Default is
             ``0``.
@@ -894,16 +894,28 @@ class Tracking:
         index : numpy.ndarray
             Index where ``p-value > pcutout`` is ``True``, index is ``False`` otherwise.
         """
-        dist = self._get_distance_between_frames(
-            bodypart=bodypart, axis=axis, euclidean=euclidean_distance
-        )
-        speed_array = dist * self.fps
-
+        axis = axis or "xy"
         index = self.get_index(bodypart, self.pcutout)
 
+        # signed velocity on each axis, one row per axis
+        velocity = self.fps * np.stack(
+            [self._get_distance_between_frames(bodypart, axis=ax) for ax in axis]
+        )
         if smooth:
-            speed_array[~index] = 0
-            speed_array = np.convolve(self.speed_smooth_window, speed_array, "same")
+            # Smooth each component, then take the norm. The norm of the tracking jitter
+            # is always positive: if it is taken first, the smoothing cannot remove it
+            # and a still animal gets the speed of the jitter.
+            velocity[:, ~index] = 0
+            velocity = np.stack(
+                [np.convolve(self.speed_smooth_window, v, "same") for v in velocity]
+            )
+
+        if len(axis) == 1 and not euclidean_distance:
+            speed_array = velocity[0]
+        else:
+            speed_array = np.linalg.norm(velocity, axis=0)
+
+        if smooth:
             speed_array[np.abs(speed_array) < speed_cutout] = 0
 
         if only_running_bouts:
